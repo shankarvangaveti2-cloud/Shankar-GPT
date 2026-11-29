@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Menu, PanelLeftOpen, Plus, Settings } from 'lucide-react';
+import { ArrowDown, Menu, PanelLeftOpen, Plus, Settings } from 'lucide-react';
 import { ChatInput } from '../components/ChatInput.jsx';
 import { ChatMessage } from '../components/ChatMessage.jsx';
 import { SettingsModal } from '../components/SettingsModal.jsx';
@@ -35,6 +35,7 @@ export function ChatPage({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isDesktopSidebarCollapsed, setIsDesktopSidebarCollapsed] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
 
   const abortControllerRef = useRef(null);
   const messagesContainerRef = useRef(null);
@@ -50,9 +51,12 @@ export function ChatPage({
     setStreamingInfo(null);
   }, [user.id]);
 
-  // Persist user-scoped conversations
+  // Persist user-scoped non-empty conversations
   useEffect(() => {
-    saveUserConversations(user.id, conversations);
+    saveUserConversations(
+      user.id,
+      conversations.filter((c) => c.messages.length > 0)
+    );
   }, [user.id, conversations]);
 
   // Persist user-scoped settings
@@ -72,6 +76,15 @@ export function ChatPage({
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     shouldAutoScrollRef.current = distanceFromBottom < 120;
+    setShowScrollBottom(distanceFromBottom > 180);
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    shouldAutoScrollRef.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setShowScrollBottom(false);
   }, []);
 
   useEffect(() => {
@@ -108,7 +121,19 @@ export function ChatPage({
     const fresh = createEmptyConversation(settings.provider);
     setConversations((prev) => [fresh, ...prev]);
     setActiveChatId(fresh.id);
+    setShowScrollBottom(false);
   }, [conversations, isStreaming, settings.provider]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        handleNewChat();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleNewChat]);
 
   const handleSelectChat = useCallback(
     (chatId) => {
@@ -531,6 +556,18 @@ export function ChatPage({
           )}
         </div>
 
+        {showScrollBottom && activeMessages.length > 0 && (
+          <button
+            type="button"
+            className="scroll-bottom-btn"
+            onClick={scrollToBottom}
+            title="Scroll to bottom"
+            aria-label="Scroll to bottom"
+          >
+            <ArrowDown size={17} />
+          </button>
+        )}
+
         <ChatInput
           value={inputText}
           onChange={setInputText}
@@ -547,7 +584,7 @@ export function ChatPage({
         isOpen={isSettingsOpen}
         settings={settings}
         serverStatus={serverStatus}
-        conversationsCount={conversations.length}
+        conversationsCount={conversations.filter((c) => c.messages.length > 0).length}
         onUpdateSettings={setSettings}
         onRefreshStatus={refreshServerStatus}
         onExportConversations={handleExportConversations}

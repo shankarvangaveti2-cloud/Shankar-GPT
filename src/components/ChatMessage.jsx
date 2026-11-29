@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AlertTriangle, Check, Copy, RefreshCw } from 'lucide-react';
 import { LogoMark } from './Logo.jsx';
-import { MarkdownRenderer } from './MarkdownRenderer.jsx';
+
+const MarkdownRenderer = lazy(() =>
+  import('./MarkdownRenderer.jsx').then((m) => ({ default: m.MarkdownRenderer }))
+);
 
 export function ChatMessage({
   message,
@@ -63,25 +66,7 @@ export function ChatMessage({
           {message.provider && <span className="provider-tag">{providerLabel}</span>}
         </div>
 
-        {message.error ? (
-          <div className="message-error-card" role="alert">
-            <div className="error-card-header">
-              <AlertTriangle size={16} />
-              <span>{message.error}</span>
-            </div>
-            {message.errorHelp && <p className="error-card-help">{message.errorHelp}</p>}
-            {onRetry && (
-              <button
-                type="button"
-                className="btn-secondary btn-sm"
-                onClick={() => onRetry(message.id)}
-              >
-                <RefreshCw size={13} />
-                <span>Retry</span>
-              </button>
-            )}
-          </div>
-        ) : isStreaming && !message.content ? (
+        {isStreaming && !message.content && !message.error ? (
           <div className="thinking-indicator" aria-label="SHANKARGPT is thinking">
             <span className="thinking-dot" />
             <span className="thinking-dot" />
@@ -89,10 +74,36 @@ export function ChatMessage({
             <span className="thinking-label">Thinking…</span>
           </div>
         ) : (
-          <div className={isStreaming ? 'streaming-content' : ''}>
-            <MarkdownRenderer content={message.content} />
-            {isStreaming && <span className="stream-cursor" aria-hidden="true" />}
-          </div>
+          <>
+            {message.content && (
+              <div className={isStreaming ? 'streaming-content' : ''}>
+                <Suspense fallback={<div className="markdown-body">{message.content}</div>}>
+                  <MarkdownRenderer content={message.content} />
+                </Suspense>
+                {isStreaming && <span className="stream-cursor" aria-hidden="true" />}
+              </div>
+            )}
+
+            {message.error && (
+              <div className="message-error-card" role="alert">
+                <div className="error-card-header">
+                  <AlertTriangle size={16} />
+                  <span>{message.error}</span>
+                </div>
+                {message.errorHelp && <p className="error-card-help">{message.errorHelp}</p>}
+                {onRetry && (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => onRetry(message.id)}
+                  >
+                    <RefreshCw size={13} />
+                    <span>Retry</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
 
         {!isStreaming && !message.error && message.content && (

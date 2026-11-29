@@ -27,8 +27,22 @@ async function parseErrorResponse(response) {
   });
 }
 
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiError(
+      'Unable to connect to the SHANKARGPT server. Please check your connection and try again.',
+      { status: 0, code: 'NETWORK_ERROR' }
+    );
+  }
+}
+
 async function jsonRequest(url, options = {}) {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
@@ -44,7 +58,7 @@ async function jsonRequest(url, options = {}) {
 }
 
 export async function fetchSession() {
-  const response = await fetch('/api/auth/session', {
+  const response = await safeFetch('/api/auth/session', {
     method: 'GET',
     credentials: 'include',
   });
@@ -55,7 +69,7 @@ export async function fetchSession() {
 }
 
 export async function fetchHealth() {
-  const response = await fetch('/api/health', {
+  const response = await safeFetch('/api/health', {
     method: 'GET',
     credentials: 'include',
   });
@@ -96,7 +110,7 @@ export async function sendChatRequest({
   onDelta,
   onDone,
 }) {
-  const response = await fetch('/api/chat', {
+  const response = await safeFetch('/api/chat', {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -145,6 +159,7 @@ export async function sendChatRequest({
   let fullContent = '';
   let metaInfo = { provider, model: '' };
   let finalUsage = null;
+  let doneEmitted = false;
 
   const processEventBlock = (block) => {
     const lines = block.split(/\r?\n/);
@@ -174,7 +189,10 @@ export async function sendChatRequest({
       onDelta?.(evt.content);
     } else if (evt.type === 'done') {
       finalUsage = evt.usage || null;
-      onDone?.(finalUsage);
+      if (!doneEmitted) {
+        doneEmitted = true;
+        onDone?.(finalUsage);
+      }
     } else if (evt.type === 'error') {
       throw new ApiError(evt.error || 'Streaming response error.', {
         status: 502,
@@ -201,6 +219,11 @@ export async function sendChatRequest({
   buffer += decoder.decode();
   if (buffer.trim()) {
     processEventBlock(buffer);
+  }
+
+  if (!doneEmitted) {
+    doneEmitted = true;
+    onDone?.(finalUsage);
   }
 
   return {

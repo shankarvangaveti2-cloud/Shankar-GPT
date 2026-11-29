@@ -565,7 +565,7 @@ test('OpenAI & Gemini streaming + non-streaming + error sanitization against moc
     assert.ok(geminiSseBody.includes('"type":"delta","content":"from Gemini!"'));
     assert.ok(geminiSseBody.includes('"totalTokens":17'));
 
-    // 4. Gemini Non-Streaming
+    // 4. Gemini Non-Streaming + consecutive same-role turn merging
     const geminiSyncRes = await fetch(`${app.url}/api/chat`, {
       method: 'POST',
       headers: {
@@ -575,14 +575,37 @@ test('OpenAI & Gemini streaming + non-streaming + error sanitization against moc
       body: JSON.stringify({
         provider: 'gemini',
         stream: false,
-        messages: [{ role: 'user', content: 'Sync Gemini' }],
+        messages: [
+          { role: 'user', content: 'First prompt' },
+          { role: 'user', content: 'Follow-up prompt' },
+        ],
       }),
     });
     assert.equal(geminiSyncRes.status, 200);
     const geminiSyncJson = await geminiSyncRes.json();
     assert.equal(geminiSyncJson.message.content, 'Sync Gemini reply');
+    assert.equal(lastGeminiBody.contents.length, 1);
+    assert.equal(lastGeminiBody.contents[0].parts.length, 2);
 
-    // 5. Upstream error never leaks API keys
+    // 5. Reasoning OpenAI model omits temperature cleanly
+    envOverrides.OPENAI_MODEL = 'o3-mini';
+    const reasoningRes = await fetch(`${app.url}/api/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: authCookie,
+      },
+      body: JSON.stringify({
+        provider: 'openai',
+        stream: false,
+        messages: [{ role: 'user', content: 'Reason about this' }],
+      }),
+    });
+    assert.equal(reasoningRes.status, 200);
+    assert.equal(lastOpenAIBody.temperature, undefined);
+    envOverrides.OPENAI_MODEL = 'gpt-4o-mini';
+
+    // 6. Upstream error never leaks API keys
     openAiMode = 'auth_error';
     const errRes = await fetch(`${app.url}/api/chat`, {
       method: 'POST',

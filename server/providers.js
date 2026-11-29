@@ -13,7 +13,7 @@ export function sanitizeSecretStrings(message) {
 }
 
 function isReasoningModel(model) {
-  return /^(o1|o3|o4)([-_]|$)/i.test(model || '');
+  return /^(o1|o3|o4|gpt-5)(?!.*chat)/i.test(model || '');
 }
 
 function mapProviderUpstreamError(provider, status, rawMessage) {
@@ -184,6 +184,23 @@ export async function runOpenAI({
   }
 }
 
+function buildGeminiContents(messages) {
+  const contents = [];
+  for (const m of messages) {
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) {
+      last.parts.push({ text: m.content });
+    } else {
+      contents.push({
+        role,
+        parts: [{ text: m.content }],
+      });
+    }
+  }
+  return contents;
+}
+
 export async function runGemini({
   providerConfig,
   messages,
@@ -208,10 +225,7 @@ export async function runGemini({
     systemInstruction: {
       parts: [{ text: instruction }],
     },
-    contents: messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    })),
+    contents: buildGeminiContents(messages),
     generationConfig: {
       temperature: 0.7,
       maxOutputTokens: 4096,
