@@ -9,7 +9,7 @@ export class HttpError extends Error {
 }
 
 export function sendJson(res, statusCode, payload, extraHeaders = {}) {
-  if (res.writableEnded) return;
+  if (res.headersSent || res.writableEnded) return;
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, max-age=0');

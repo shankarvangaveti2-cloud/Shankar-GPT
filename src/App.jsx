@@ -10,7 +10,30 @@ export default function App() {
   const [initializing, setInitializing] = useState(true);
   const [initError, setInitError] = useState('');
 
-  const loadSession = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false;
+    fetchSession()
+      .then((data) => {
+        if (cancelled) return;
+        setUser(data.authenticated ? data.user : null);
+        setServerStatus(data.status || null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setInitError(err?.message || 'Unable to connect to the SHANKARGPT backend.');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setInitializing(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleRetryConnection = useCallback(async () => {
     setInitializing(true);
     setInitError('');
     try {
@@ -24,9 +47,17 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    loadSession();
-  }, [loadSession]);
+  const handleAuthenticated = useCallback((authenticatedUser) => {
+    setUser(authenticatedUser);
+    // Refresh status silently without flashing the loading splash
+    fetchSession()
+      .then((data) => {
+        setServerStatus(data.status || null);
+      })
+      .catch(() => {
+        // Ignore transient background refresh failures
+      });
+  }, []);
 
   const handleLogout = useCallback(async () => {
     try {
@@ -55,7 +86,7 @@ export default function App() {
       <div className="splash-screen">
         <LogoMark size={48} />
         <p className="splash-error">{initError}</p>
-        <button type="button" className="btn-primary" onClick={loadSession}>
+        <button type="button" className="btn-primary" onClick={handleRetryConnection}>
           Retry Connection
         </button>
       </div>
@@ -66,16 +97,14 @@ export default function App() {
     return (
       <AuthGate
         serverStatus={serverStatus}
-        onAuthenticated={(authenticatedUser) => {
-          setUser(authenticatedUser);
-          loadSession();
-        }}
+        onAuthenticated={handleAuthenticated}
       />
     );
   }
 
   return (
     <ChatPage
+      key={user.id}
       user={user}
       serverStatus={serverStatus}
       onServerStatusChange={setServerStatus}

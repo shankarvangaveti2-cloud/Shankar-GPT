@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -22,17 +22,24 @@ export function SettingsModal({
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const closeBtnRef = useRef(null);
+
+  const handleClose = useCallback(() => {
+    setConfirmClear(false);
+    onClose?.();
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    closeBtnRef.current?.focus();
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
-        onClose?.();
+        handleClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
 
@@ -54,7 +61,7 @@ export function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -65,9 +72,10 @@ export function SettingsModal({
             <p className="modal-subtitle">Configure AI provider, streaming, and chat preferences.</p>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             className="icon-btn"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close settings"
           >
             <X size={18} />

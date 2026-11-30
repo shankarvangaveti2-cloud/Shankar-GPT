@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AlertCircle, Eye, EyeOff, KeyRound, Lock, Mail, User } from 'lucide-react';
 import { loginUser, registerUser } from '../services/apiClient.js';
 import { LogoMark } from './Logo.jsx';
@@ -16,13 +16,16 @@ export function AuthGate({ serverStatus, onAuthenticated }) {
   const canRegister = authInfo.supportsLocalAccounts;
   const canAccessCode = authInfo.supportsAccessCode;
 
-  const getInitialTab = () => {
-    if (canAccessCode && !canPasswordLogin) return 'access_code';
-    if (canRegister) return 'login';
-    return 'login';
-  };
+  const availableTabs = useMemo(() => {
+    const tabs = [];
+    if (canPasswordLogin) tabs.push('login');
+    if (canRegister) tabs.push('register');
+    if (canAccessCode) tabs.push('access_code');
+    return tabs.length > 0 ? tabs : ['login'];
+  }, [canPasswordLogin, canRegister, canAccessCode]);
 
-  const [tab, setTab] = useState(getInitialTab);
+  const [selectedTab, setSelectedTab] = useState(availableTabs[0]);
+  const tab = availableTabs.includes(selectedTab) ? selectedTab : availableTabs[0];
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,12 +33,6 @@ export function AuthGate({ serverStatus, onAuthenticated }) {
   const [showSecret, setShowSecret] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (canAccessCode && !canPasswordLogin) {
-      setTab('access_code');
-    }
-  }, [canAccessCode, canPasswordLogin]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -113,7 +110,7 @@ export function AuthGate({ serverStatus, onAuthenticated }) {
                   aria-selected={tab === 'login'}
                   className={`auth-tab ${tab === 'login' ? 'active' : ''}`}
                   onClick={() => {
-                    setTab('login');
+                    setSelectedTab('login');
                     setError('');
                   }}
                 >
@@ -127,7 +124,7 @@ export function AuthGate({ serverStatus, onAuthenticated }) {
                   aria-selected={tab === 'register'}
                   className={`auth-tab ${tab === 'register' ? 'active' : ''}`}
                   onClick={() => {
-                    setTab('register');
+                    setSelectedTab('register');
                     setError('');
                   }}
                 >
@@ -141,7 +138,7 @@ export function AuthGate({ serverStatus, onAuthenticated }) {
                   aria-selected={tab === 'access_code'}
                   className={`auth-tab ${tab === 'access_code' ? 'active' : ''}`}
                   onClick={() => {
-                    setTab('access_code');
+                    setSelectedTab('access_code');
                     setError('');
                   }}
                 >

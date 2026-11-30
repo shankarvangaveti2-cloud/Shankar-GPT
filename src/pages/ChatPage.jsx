@@ -25,10 +25,7 @@ export function ChatPage({
   onSessionExpired,
 }) {
   const [conversations, setConversations] = useState(() => loadUserConversations(user.id));
-  const [activeChatId, setActiveChatId] = useState(() => {
-    const initial = loadUserConversations(user.id);
-    return initial[0]?.id || null;
-  });
+  const [activeChatId, setActiveChatId] = useState(() => conversations[0]?.id || null);
   const [settings, setSettings] = useState(() => loadUserSettings(user.id));
   const [inputText, setInputText] = useState('');
   const [streamingInfo, setStreamingInfo] = useState(null); // { chatId, messageId }
@@ -40,16 +37,6 @@ export function ChatPage({
   const abortControllerRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const shouldAutoScrollRef = useRef(true);
-
-  // Sync when authenticated user changes
-  useEffect(() => {
-    const loadedChats = loadUserConversations(user.id);
-    setConversations(loadedChats);
-    setActiveChatId(loadedChats[0]?.id || null);
-    setSettings(loadUserSettings(user.id));
-    setInputText('');
-    setStreamingInfo(null);
-  }, [user.id]);
 
   // Persist user-scoped non-empty conversations
   useEffect(() => {

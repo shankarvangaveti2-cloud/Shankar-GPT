@@ -619,13 +619,12 @@ a:focus-visible {
 .history-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 10px;
+  gap: 4px;
+  padding: 2px 6px 2px 2px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 13px;
   transition: background var(--transition-fast), color var(--transition-fast);
-  cursor: pointer;
 }
 
 .history-item:hover {
@@ -636,6 +635,29 @@ a:focus-visible {
 .history-item.active {
   background: var(--bg-surface-elevated);
   color: var(--text-primary);
+}
+
+.history-item-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.history-rename-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px 4px 8px;
 }
 
 .history-item-icon {
@@ -665,6 +687,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
   opacity: 0;
   transition: opacity var(--transition-fast);
 }
@@ -1352,9 +1375,14 @@ a:focus-visible {
   background: transparent !important;
 }
 
+.code-block-pre code,
+.code-block-pre .inline-code,
 .code-block-pre code.hljs {
   background: transparent !important;
   padding: 0 !important;
+  border-radius: 0 !important;
+  font-size: inherit !important;
+  color: inherit;
 }
 
 .markdown-table-scroll {

@@ -36,15 +36,21 @@ const API_ROUTES = new Map([
 
 export function createAppServer({ serveDist = false, distDir = path.resolve(process.cwd(), 'dist') } = {}) {
   return http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    let reqUrl;
+    try {
+      reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    } catch {
+      sendError(res, 400, 'Invalid request URL.', 'BAD_REQUEST');
+      return;
+    }
     const pathname = reqUrl.pathname;
 
     const handler = API_ROUTES.get(pathname);
     if (handler) {
       try {
         await handler(req, res);
-      } catch (err) {
-        if (!res.writableEnded) {
+      } catch {
+        if (!res.headersSent && !res.writableEnded) {
           sendError(res, 500, 'Unexpected server error.', 'INTERNAL_ERROR');
         }
       }
@@ -61,7 +67,15 @@ export function createAppServer({ serveDist = false, distDir = path.resolve(proc
       return;
     }
 
-    const safeRelPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    let decodedPath;
+    try {
+      decodedPath = decodeURIComponent(pathname);
+    } catch {
+      sendError(res, 400, 'Malformed request path.', 'BAD_REQUEST');
+      return;
+    }
+
+    const safeRelPath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
     const candidatePath = path.resolve(distDir, safeRelPath);
     const indexPath = path.resolve(distDir, 'index.html');
 
@@ -80,6 +94,18 @@ export function createAppServer({ serveDist = false, distDir = path.resolve(proc
     const ext = path.extname(targetFile).toLowerCase();
     res.statusCode = 200;
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (targetFile.includes(`${path.sep}assets${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+
     fs.createReadStream(targetFile).pipe(res);
   });
 }

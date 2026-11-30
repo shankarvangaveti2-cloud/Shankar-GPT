@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   LogOut,
@@ -72,6 +72,17 @@ export function Sidebar({
   const [editingId, setEditingId] = useState(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  useEffect(() => {
+    if (!isOpenMobile) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onCloseMobile?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpenMobile, onCloseMobile]);
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -197,7 +208,7 @@ export function Sidebar({
           )}
         </div>
 
-        <div className="sidebar-history">
+        <nav className="sidebar-history" aria-label="Conversation history">
           {grouped.length === 0 ? (
             <div className="sidebar-empty">
               {searchQuery ? 'No matching conversations.' : 'Your conversations will appear here.'}
@@ -214,50 +225,44 @@ export function Sidebar({
 
                     return (
                       <li key={chat.id} className="history-item-wrapper">
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          className={`history-item ${isActive ? 'active' : ''}`}
-                          onClick={() => {
-                            if (!isEditing) {
-                              onSelectChat(chat.id);
-                              onCloseMobile?.();
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if ((e.key === 'Enter' || e.key === ' ') && !isEditing) {
-                              e.preventDefault();
-                              onSelectChat(chat.id);
-                              onCloseMobile?.();
-                            }
-                          }}
-                        >
-                          <MessageSquare size={15} className="history-item-icon" />
-
+                        <div className={`history-item ${isActive ? 'active' : ''}`}>
                           {isEditing ? (
-                            <input
-                              type="text"
-                              className="history-rename-input"
-                              value={editingTitle}
-                              autoFocus
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => setEditingTitle(e.target.value)}
-                              onBlur={() => commitRename(chat.id)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  commitRename(chat.id);
-                                } else if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  cancelRename();
-                                }
-                              }}
-                              aria-label="Rename conversation"
-                            />
+                            <div className="history-rename-wrap">
+                              <MessageSquare size={15} className="history-item-icon" />
+                              <input
+                                type="text"
+                                className="history-rename-input"
+                                value={editingTitle}
+                                autoFocus
+                                onChange={(e) => setEditingTitle(e.target.value)}
+                                onBlur={() => commitRename(chat.id)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    commitRename(chat.id);
+                                  } else if (e.key === 'Escape') {
+                                    e.preventDefault();
+                                    cancelRename();
+                                  }
+                                }}
+                                aria-label="Rename conversation"
+                              />
+                            </div>
                           ) : (
-                            <span className="history-item-title" title={chat.title}>
-                              {chat.title || 'New Chat'}
-                            </span>
+                            <button
+                              type="button"
+                              className="history-item-select"
+                              onClick={() => {
+                                onSelectChat(chat.id);
+                                onCloseMobile?.();
+                              }}
+                              aria-current={isActive ? 'page' : undefined}
+                            >
+                              <MessageSquare size={15} className="history-item-icon" />
+                              <span className="history-item-title" title={chat.title}>
+                                {chat.title || 'New Chat'}
+                              </span>
+                            </button>
                           )}
 
                           {!isEditing && (
@@ -319,7 +324,7 @@ export function Sidebar({
               </div>
             ))
           )}
-        </div>
+        </nav>
 
         <div className="sidebar-footer">
           <button
